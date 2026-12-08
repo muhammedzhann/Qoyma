@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "base.html" import stock_status %}
+{% block title %}Қойма есебі{% endblock %}
+{% block content %}
+<h1>Қойма есебі</h1>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Тауар</th><th>Санат</th><th>Штрихкод</th><th>Қалдық</th><th>Минимум</th><th>Сатып алу бағасы</th><th>Сату бағасы</th><th>Жалпы құны</th><th>Жағдайы</th></tr></thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.name }}</td><td>{{ row.category_name }}</td><td>{{ row.barcode }}</td>
+            <td>{{ row.quantity }} {{ row.unit }}</td><td>{{ row.min_quantity }} {{ row.unit }}</td>
+            <td>{{ row.purchase_price|money }}</td><td>{{ row.sale_price|money }}</td>
+            <td>{{ row.stock_value|money }}</td><td>{{ stock_status(row) }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="empty" colspan="9">Қоймада тіркелген тауар жоқ.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

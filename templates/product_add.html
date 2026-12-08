@@ -1,0 +1,19 @@
+{% extends "products.html" %}
+{% from "products.html" import fields %}
+{% from "base.html" import modal %}
+{% block modal %}
+{% set title %}{% block modal_title %}Тауар қосу{% endblock %}{% endset %}
+{% call modal(title, list_url) %}
+    <form method="post" class="form-grid" id="product-form">
+        {{ fields(product, categories, units, original, name_suggestions) }}
+        <div class="actions">
+            {% block submit_button %}<button class="add">Қосу</button>{% endblock %}
+            <a class="button secondary" href="{{ list_url }}">Бас тарту</a>
+        </div>
+    </form>
+{% endcall %}
+{% if catalog %}
+<script type="application/json" id="product-catalog">{{ catalog|tojson }}</script>
+{% endif %}
+<script src="{{ url_for('static', filename='product-form.js') }}" defer></script>
+{% endblock %}

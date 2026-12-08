@@ -1,0 +1,133 @@
+{% macro notices() %}
+    {% for level, message in get_flashed_messages(with_categories=true) %}
+        <p class="notice {{ level }}" role="{{ 'alert' if level == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+{% endmacro %}
+
+{% macro modal(title, close_url=none, dialog_class="") %}
+{% if close_url %}<a class="modal-backdrop" href="{{ close_url }}" tabindex="-1" aria-hidden="true"></a>{% else %}<div class="modal-backdrop"></div>{% endif %}
+<dialog open class="form-dialog{% if dialog_class %} {{ dialog_class }}{% endif %}" aria-modal="true" aria-labelledby="modal-title">
+    <header class="heading">
+        <h2 id="modal-title">{{ title }}</h2>
+        {% if close_url %}<a class="button secondary" href="{{ close_url }}" aria-label="Терезені жабу">×</a>{% endif %}
+    </header>
+    {{ notices() }}
+    {{ caller() }}
+</dialog>
+{% endmacro %}
+
+{% macro confirm_delete(name, close_url) %}
+    {% call modal('Жазбаны жою', close_url) %}
+    <form method="post" class="form-grid">
+        <p>«{{ name }}» жазбасын жоюды растайсыз ба?</p>
+        <div class="actions">
+            <button class="delete">Жою</button>
+            <a class="button secondary" href="{{ close_url }}" autofocus>Бас тарту</a>
+        </div>
+    </form>
+    {% endcall %}
+{% endmacro %}
+
+<!doctype html>
+<html lang="kk">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Дүкен қоймасы{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{{ 'layout' if session.get('user_id') else 'guest' }}">
+{% if session.get('user_id') %}
+<aside class="sidebar"{% if modal_open %} inert{% endif %}>
+    <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Дүкен қоймасы</span>
+    </a>
+    <nav aria-label="Негізгі мәзір">
+        {% set links = [
+            (url_for('dashboard'), 'Басты бет', '⌂'),
+            (url_for('products'), 'Тауарлар', '▦'),
+            (url_for('directory', table='categories'), 'Санаттар', '⊞'),
+            (url_for('directory', table='suppliers'), 'Жеткізушілер', '◇'),
+            (url_for('history', kind='arrivals'), 'Тауар кірісі', '↓'),
+            (url_for('history', kind='sales'), 'Тауар сату', '↑'),
+            (url_for('warehouse'), 'Қойма есебі', '▤'),
+            (url_for('reports'), 'Есептер', '▥')
+        ] %}
+        {% for href, label, icon in links %}
+            {% set active = request.path == href or request.path.startswith(href ~ '/') or (loop.first and request.path == '/') %}
+            <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ icon }}</span><span>{{ label }}</span></a>
+        {% endfor %}
+    </nav>
+    <div class="signout">
+        <div class="account">
+            <span class="avatar" aria-hidden="true">{{ session.full_name[0] }}</span>
+            <span>{{ session.full_name }}</span>
+        </div>
+        <a class="button" href="{{ url_for('logout') }}">Шығу</a>
+    </div>
+</aside>
+{% endif %}
+<main>
+    <div class="page-shell">
+    {% if not modal_open %}{{ notices() }}{% endif %}
+    {% if page_error %}
+        <h1>Қосылым қатесі</h1>
+        <p class="notice error" role="alert">{{ page_error }}</p>
+        <a class="button" href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">Қайта көру</a>
+    {% endif %}
+    {% block content %}{% endblock %}
+    </div>
+</main>
+</body>
+</html>
+
+{% macro metric(label, value, variant="") %}
+    <div class="metric{% if variant %} {{ variant }}{% endif %}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+{% endmacro %}
+
+{% macro dates(start, end, action, reset_url, close_url) %}
+<form class="form-grid" method="get" action="{{ action }}">
+    <label>Бастапқы күн <input type="date" name="start" value="{{ start }}"></label>
+    <label>Соңғы күн <input type="date" name="end" value="{{ end }}"></label>
+    <div class="actions">
+        <button>Көрсету</button>
+        <a class="button secondary" href="{{ reset_url }}">Тазарту</a>
+        <a class="button secondary" href="{{ close_url }}">Бас тарту</a>
+    </div>
+</form>
+{% endmacro %}
+
+{% macro operations(rows, kind) %}
+<div class="table-wrap">
+<table>
+    <thead><tr>
+        <th>№</th><th>Тауар</th>
+        {% if kind == 'arrivals' %}<th>Жеткізуші</th>{% endif %}
+        <th>Саны</th><th>Бірлік бағасы</th><th>Жалпы сома</th><th>Күні</th>
+    </tr></thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.id }}</td><td>{{ row.product_name }}</td>
+            {% if kind == 'arrivals' %}<td>{{ row.supplier_name }}</td>{% endif %}
+            <td>{{ row.quantity }}</td><td>{{ row.price|money }}</td><td>{{ row.total|money }}</td>
+            <td class="nowrap">{{ row.operation_date.strftime('%d.%m.%Y %H:%M') }}</td>
+        </tr>
+        {% else %}
+        <tr><td class="empty" colspan="{{ 7 if kind == 'arrivals' else 6 }}">Операциялар табылмады.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% macro stock_status(row) %}
+    {% if row.quantity == 0 %}
+        <span class="stock empty-stock">Тауар жоқ</span>
+    {% elif row.quantity <= row.min_quantity %}
+        <span class="stock low-stock">Аз қалды</span>
+    {% else %}
+        <span class="stock enough">Жеткілікті</span>
+    {% endif %}
+{% endmacro %}

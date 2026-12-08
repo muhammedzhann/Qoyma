@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "base.html" import modal, confirm_delete, metric, operations, stock_status %}
+{% block title %}Тауарлар{% endblock %}
+{% block content %}
+{% set list_url = url_for('products', q=term or none, category=category, barcode=barcode or none) %}
+<div{% if modal_open %} inert{% endif %}>
+<header class="heading">
+    <h1>Тауарлар</h1>
+    <a class="button add" href="{{ url_for('product_form', q=term or none, category=category, barcode=barcode or none) }}">Тауар қосу</a>
+</header>
+<p><a class="button secondary" href="{{ url_for('products', filter=1, q=term or none, category=category, barcode=barcode or none) }}">Іздеу және сүзу</a></p>
+
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Атауы</th><th>Санаты</th><th>Штрихкоды</th><th>Сатып алу бағасы</th><th>Сату бағасы</th><th>Қалдық</th><th>Минимум</th><th>Әрекеттер</th></tr></thead>
+    <tbody>
+        {% for item in rows %}
+        <tr>
+            <td><a href="{{ url_for('product_details', id=item.id, q=term or none, category=category, barcode=barcode or none) }}">{{ item.name }}</a></td>
+            <td>{{ item.category_name }}</td><td>{{ item.barcode }}</td>
+            <td>{{ item.purchase_price|money }}</td><td>{{ item.sale_price|money }}</td>
+            <td>{{ item.quantity }} {{ item.unit }}</td><td>{{ item.min_quantity }} {{ item.unit }}</td>
+            <td><div class="actions">
+                <a class="button edit" href="{{ url_for('product_form', id=item.id, q=term or none, category=category, barcode=barcode or none) }}">Өзгерту</a>
+                <a class="button delete" href="{{ url_for('product_delete', id=item.id, q=term or none, category=category, barcode=barcode or none) }}" aria-label="{{ item.name }} тауарын жою">Жою</a>
+            </div></td>
+        </tr>
+        {% else %}
+        <tr><td class="empty" colspan="8">Тауарлар табылмады.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+</div>
+{% block modal scoped %}
+    {% if filter_open %}
+        {% call modal('Іздеу және сүзу', list_url) %}
+<form class="form-grid" method="get" action="{{ url_for('products') }}">
+    <label>Атауы немесе штрихкоды <input name="q" type="search" value="{{ term }}"></label>
+    <label>Санат
+        <select name="category">
+            <option value="">Барлық санаттар</option>
+            {% for item in categories %}
+            <option value="{{ item.id }}" {% if category == item.id %}selected{% endif %}>{{ item.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label>Штрихкоды
+        <select name="barcode">
+            <option value="">Барлық штрихкодтар</option>
+            {% for item in barcodes %}
+            <option value="{{ item.barcode }}" {% if barcode == item.barcode %}selected{% endif %}>{{ item.barcode }} · {{ item.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <div class="actions">
+    <button>Іздеу</button>
+    <a class="button secondary" href="{{ url_for('products') }}">Тазарту</a>
+    <a class="button secondary" href="{{ list_url }}">Бас тарту</a>
+    </div>
+</form>
+        {% endcall %}
+    {% elif deletion is not none %}
+        {{ confirm_delete(deletion, list_url) }}
+    {% elif details %}
+        {% set item = details.product %}
+        {% call modal(item.name, list_url, 'product-details-dialog') %}
+        <dl class="metrics">
+            {{ metric('Санат', item.category_name) }}
+            {{ metric('Штрихкод', item.barcode) }}
+            {{ metric('Қоймадағы қалдық', item.quantity ~ ' ' ~ item.unit) }}
+            {{ metric('Минималды қалдық', item.min_quantity ~ ' ' ~ item.unit) }}
+            {{ metric('Сатып алу бағасы', item.purchase_price|money) }}
+            {{ metric('Сату бағасы', item.sale_price|money) }}
+            {{ metric('Қоймадағы жалпы құны', item.stock_value|money) }}
+            <div class="metric"><dt>Қойма жағдайы</dt><dd>{{ stock_status(item) }}</dd></div>
+        </dl>
+        <section>
+            <h3>Жеткізушілер ({{ details.suppliers|length }})</h3>
+            {% if details.suppliers %}
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Компания</th><th>Телефон</th><th>Мекенжай</th></tr></thead>
+                    <tbody>
+                    {% for supplier in details.suppliers %}
+                        <tr><td>{{ supplier.name }}</td><td>{{ supplier.phone }}</td><td>{{ supplier.address }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p>Бұл тауарға әлі кіріс тіркелмеген.</p>
+            {% endif %}
+        </section>
+        <section>
+            <h3>Кіріс тарихы ({{ details.arrived }} {{ item.unit }})</h3>
+            {{ operations(details.arrivals, 'arrivals') }}
+        </section>
+        <section>
+            <h3>Сату тарихы ({{ details.sold }} {{ item.unit }})</h3>
+            {{ operations(details.sales, 'sales') }}
+        </section>
+        <p><a class="button secondary" href="{{ url_for('products', category=item.category_id) }}">Осы санаттағы тауарлар</a></p>
+        {% endcall %}
+    {% endif %}
+{% endblock %}
+{% endblock %}
+
+{% macro fields(product, categories, units, original, name_suggestions) %}
+    <label>Тауар атауы <input name="name" maxlength="150" value="{{ product.get('name', '') }}" data-original="{{ original.get('name', '') }}" {% if name_suggestions %}list="product-name-suggestions" autocomplete="off"{% endif %} autofocus required></label>
+    {% if name_suggestions %}
+    <datalist id="product-name-suggestions">
+        {% for name in name_suggestions %}<option value="{{ name }}"></option>{% endfor %}
+    </datalist>
+    {% endif %}
+    <label>Санат
+        <select name="category_id" required>
+            <option value="">Санатты таңдаңыз</option>
+            {% for category in categories %}
+            <option value="{{ category.id }}" {% if product.get('category_id')|int == category.id %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <div class="barcode-control">
+        <label for="product-barcode">Штрихкод</label>
+        <div class="barcode-input-row">
+            <input id="product-barcode" name="barcode" inputmode="numeric" maxlength="50" data-original="{{ original.get('barcode', '') }}" value="{{ product.get('barcode', '') }}" aria-describedby="product-barcode-help" {% if not original %}list="product-barcode-suggestions"{% endif %} required>
+            <button type="button" class="secondary" id="clear-product-barcode" hidden>Тазарту</button>
+        </div>
+        <small id="product-barcode-help">Жаңа тауарға бірегей штрихкод енгізіңіз.</small>
+        {% if not original %}<small id="product-barcode-hint" hidden></small>{% endif %}
+    </div>
+    {% if not original %}
+    <datalist id="product-barcode-suggestions"></datalist>
+    <a id="existing-product-link" href="{{ url_for('products') }}" hidden>Тіркелген тауарды өзгерту</a>
+    {% endif %}
+    {% set purchase = product.get('purchase_price', '') %}
+    {% if purchase is number and purchase == purchase|int %}{% set purchase = purchase|int %}{% endif %}
+    <label>Сатып алу бағасы, ₸ <input name="purchase_price" inputmode="numeric" value="{{ purchase }}" {% if original.get('has_arrivals') %}readonly aria-describedby="purchase-price-note"{% else %}maxlength="10" data-original="{{ original.get('purchase_price', '') }}" required{% endif %}>
+        {% if original.get('has_arrivals') %}<small id="purchase-price-note">Баға соңғы кіріс операциясымен жаңартылады.</small>{% endif %}
+    </label>
+    <label>Сату бағасы, ₸ <input name="sale_price" inputmode="decimal" value="{{ product.get('sale_price', '') }}" required></label>
+    <label>Минималды қалдық <input name="min_quantity" inputmode="numeric" pattern="[0-9]+" value="{{ product.get('min_quantity', '') }}" required></label>
+    <label>Өлшем бірлігі
+        <select name="unit" required>
+            {% for unit in units %}
+            <option {% if product.get('unit') == unit %}selected{% endif %}>{{ unit }}</option>
+            {% endfor %}
+        </select>
+    </label>
+{% endmacro %}

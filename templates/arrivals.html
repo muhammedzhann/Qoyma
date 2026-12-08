@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "base.html" import dates, operations, modal %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% set history_url = url_for('history', kind=kind) %}
+{% set list_url = url_for('history', kind=kind, start=start or none, end=end or none) %}
+<div {% if modal_open %}inert{% endif %}>
+<header class="heading">
+    <h1>{{ title }}</h1>
+    <a class="button add" href="{{ url_for('arrival_add' if kind == 'arrivals' else 'sale_add', start=start or none, end=end or none) }}">
+        {{ 'Кірісті тіркеу' if kind == 'arrivals' else 'Сатуды тіркеу' }}
+    </a>
+</header>
+<p><a class="button secondary" href="{{ url_for('history', kind=kind, start=start or none, end=end or none, filter=1) }}">Күн бойынша сүзу</a></p>
+{{ operations(rows, kind) }}
+</div>
+{% block modal scoped %}
+    {% if filter_open %}
+        {% call modal('Күн бойынша сүзу', list_url if valid_dates else history_url) %}
+            {{ dates(start, end, history_url, history_url, list_url if valid_dates else history_url) }}
+        {% endcall %}
+    {% endif %}
+{% endblock %}
+{% endblock %}

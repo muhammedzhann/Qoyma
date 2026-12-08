@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "base.html" import metric, operations, modal %}
+{% block title %}Басты бет{% endblock %}
+{% block content %}
+<div {% if confirm_logout %}inert{% endif %}>
+<header class="heading dashboard-heading">
+    <h1>Басты бет</h1>
+    <div class="actions">
+        <a class="button secondary" href="{{ url_for('arrival_add') }}">Кірісті тіркеу</a>
+        <a class="button add" href="{{ url_for('sale_add') }}">Сатуды тіркеу</a>
+    </div>
+</header>
+<dl class="metrics dashboard-highlights">
+    {{ metric('Бүгінгі сатылым сомасы', today.revenue|money, 'metric-primary') }}
+    {{ metric('Қойманың сатып алу құны', stock.stock_value|money) }}
+    {{ metric('Аз қалған және біткен тауарлар', stock.low_count, 'metric-warning') }}
+</dl>
+<dl class="metrics dashboard-counts">
+    {{ metric('Тауар түрлері', stock.product_count) }}
+    {{ metric('Қоймадағы тауар бірліктері', stock.units) }}
+    {{ metric('Бүгін сатылған тауар саны', today.sold) }}
+    {{ metric('Санаттар', stock.category_count) }}
+    {{ metric('Жеткізушілер', stock.supplier_count) }}
+</dl>
+<section class="activity-card">
+    <header class="heading">
+        <h2>Соңғы 5 сату операциясы</h2>
+        <a href="{{ url_for('history', kind='sales') }}">Сату тарихы <span aria-hidden="true">→</span></a>
+    </header>
+    {{ operations(sales, 'sales') }}
+</section>
+<section class="activity-card">
+    <header class="heading">
+        <h2>Соңғы 5 кіріс операциясы</h2>
+        <a href="{{ url_for('history', kind='arrivals') }}">Кіріс тарихы <span aria-hidden="true">→</span></a>
+    </header>
+    {{ operations(arrivals, 'arrivals') }}
+</section>
+</div>
+{% if confirm_logout %}
+    {% set home = url_for('dashboard') %}
+    {% call modal('Жүйеден шығу', home) %}
+    <form action="{{ url_for('logout') }}" method="post" class="form-grid">
+        <div class="actions">
+            <button>Шығу</button>
+            <a class="button secondary" href="{{ home }}" autofocus>Бас тарту</a>
+        </div>
+    </form>
+    {% endcall %}
+{% endif %}
+{% endblock %}

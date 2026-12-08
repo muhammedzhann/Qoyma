@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "base.html" import modal, confirm_delete %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% set list_url = url_for('directory', table=table) %}
+{% set add_label = 'Санат қосу' if table == 'categories' else 'Жеткізуші қосу' %}
+{% set edit_label = 'Санатты өзгерту' if table == 'categories' else 'Жеткізушіні өзгерту' %}
+<div {% if modal_open %}inert{% endif %}>
+<header class="heading">
+    <h1>{{ title }}</h1>
+    <a class="button add" href="{{ url_for('directory_save', table=table) }}">{{ add_label }}</a>
+</header>
+{% if table == 'categories' %}<h2>Тіркелген санаттар ({{ rows|length }})</h2>{% endif %}
+<div class="table-wrap">
+<table>
+    <thead><tr>{% for _, label, limit in fields %}<th>{{ label }}</th>{% endfor %}{% if table == 'categories' %}<th>Тауар саны</th>{% endif %}<th>Әрекеттер</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+        {% for field, label, limit in fields %}<td>{{ row[field] }}</td>{% endfor %}
+        {% if table == 'categories' %}
+        <td><a href="{{ url_for('products', category=row.id) }}" aria-label="{{ row.name }} санатындағы тауарлар">{{ row.product_count }}</a></td>
+        {% endif %}
+        <td><div class="actions">
+            <a class="button edit" href="{{ url_for('directory_save', table=table, id=row.id) }}">Өзгерту</a>
+            <a class="button delete" href="{{ url_for('directory_delete', table=table, id=row.id) }}">Жою</a>
+        </div></td>
+    </tr>
+    {% else %}
+    <tr><td class="empty" colspan="{{ fields|length + (2 if table == 'categories' else 1) }}">Жазбалар табылмады.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% if suggestions %}
+<section class="category-suggestions">
+    <h2>Ұсынылатын санаттар ({{ suggestions|length }})</h2>
+    <p>Санатты басып, қосу терезесін ашыңыз.</p>
+    <ul>
+        {% for name in suggestions %}
+        <li><a class="button secondary" href="{{ url_for('directory_save', table=table, suggestion=name) }}">{{ name }}</a></li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+</div>
+{% if record is not none %}
+    {% call modal(edit_label if editing else add_label, list_url) %}
+    <form method="post" class="form-grid">
+        {% if table == 'categories' and not editing %}
+        {% set choice = record.get('suggestion', 'custom' if record.get('name') else '') %}
+        <label class="category-preset">Санат атауы
+            <select name="suggestion" required autofocus>
+                <option value="">Санатты таңдаңыз</option>
+                <option value="custom" {% if choice == 'custom' %}selected{% endif %}>Өз атауымды енгіземін</option>
+                {% for name in suggestions %}
+                <option value="{{ name }}" {% if name == choice %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="category-custom">Жаңа санат атауы
+            <input name="name" maxlength="100" value="{{ record.get('name', '') }}">
+        </label>
+        {% else %}
+        {% if table == 'suppliers' and not editing %}
+        {% set company_choice = record.get('company_choice', 'custom' if record.get('name') else '') %}
+        <label class="category-preset">Компания атауы
+            <select name="company_choice" id="supplier-company" required autofocus>
+                <option value="">Компанияны таңдаңыз</option>
+                <option value="custom" {% if company_choice == 'custom' %}selected{% endif %}>Жаңа компания атауын енгіземін</option>
+                {% for company in rows %}
+                <option value="{{ company.id }}" data-address="{{ company.address }}" data-phone="{{ company.phone }}" {% if company_choice|int == company.id %}selected{% endif %}>{{ company.name }} · {{ company.address }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        {% for field, label, limit in fields %}
+        {% set custom_company = table == 'suppliers' and not editing and field == 'name' %}
+        <label{% if custom_company %} class="category-custom"{% endif %}>{{ label }} <input name="{{ field }}" maxlength="{{ limit }}" value="{{ record.get(field, '') }}" {% if field == 'phone' %}type="tel" inputmode="numeric" pattern="[0-9]+" autocomplete="tel" id="supplier-phone"{% endif %} {% if loop.first and not custom_company %}autofocus{% endif %} {% if not custom_company %}required{% endif %}></label>
+        {% endfor %}
+        {% endif %}
+        <div class="actions">
+            <button class="{{ 'edit' if editing else 'add' }}">{{ 'Сақтау' if editing else 'Қосу' }}</button>
+            <a class="button secondary" href="{{ list_url }}">Бас тарту</a>
+        </div>
+    </form>
+    {% endcall %}
+    {% if table == 'suppliers' %}
+    <script src="{{ url_for('static', filename='supplier-form.js') }}" defer></script>
+    {% endif %}
+{% elif deletion is not none %}
+    {{ confirm_delete(deletion, list_url) }}
+{% endif %}
+{% endblock %}

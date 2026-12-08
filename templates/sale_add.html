@@ -1,0 +1,25 @@
+{% extends "arrivals.html" %}
+{% from "base.html" import modal %}
+{% block modal %}
+{% set heading %}{% block heading %}Сатуды тіркеу{% endblock %}{% endset %}
+{% call modal(heading, list_url, "sale-dialog" if kind == "sales" else "") %}
+<form class="form-grid" method="post">
+    <label>Тауар
+        <select name="product_id" required>
+            <option value="">Тауарды таңдаңыз</option>
+            {% for item in products %}
+            <option value="{{ item.id }}" {% if request.form.get('product_id')|int == item.id %}selected{% endif %}>
+                {{ item.name }} · қалдық {{ item.quantity }} {{ item.unit }}{% block product_price scoped %} · {{ item.sale_price|money }}{% endblock %}
+            </option>
+            {% endfor %}
+        </select>
+    </label>
+    {% block extra_fields %}{% endblock %}
+    <label>Саны <input name="quantity" type="number" min="1" max="2147483647" value="{{ request.form.get('quantity', '') }}" required></label>
+    <div class="actions">
+        <button class="add">Тіркеу</button>
+        <a class="button secondary" href="{{ list_url }}">Бас тарту</a>
+    </div>
+</form>
+{% endcall %}
+{% endblock %}

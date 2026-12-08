@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "base.html" import dates, metric, stock_status, modal %}
+{% block title %}Есептер{% endblock %}
+{% block content %}
+{% set report_url = url_for('reports') %}
+{% set list_url = url_for('reports', start=start, end=end) if report else report_url %}
+<div {% if modal_open %}inert{% endif %}>
+<h1>Есептер</h1>
+<p><a class="button secondary" href="{{ url_for('reports', start=start, end=end, filter=1) }}">Есеп кезеңін таңдау</a></p>
+{% if report %}
+<section>
+    <h2>Кезеңдегі тауар айналымы</h2>
+    <p>
+        {% if start and end %}{{ start }} – {{ end }}
+        {% elif start %}{{ start }} күнінен бастап
+        {% elif end %}{{ end }} күніне дейін
+        {% else %}Барлық кезең
+        {% endif %}
+    </p>
+    <dl class="metrics">
+        {{ metric('Жалпы кіріс сомасы', arrivals.total|money) }}
+        {{ metric('Жалпы сатылым сомасы', report.revenue|money) }}
+        {{ metric('Сатылған тауар саны', report.sold_quantity) }}
+        {{ metric('Сатылған тауарлардың өзіндік құны', report.cost|money) }}
+        {{ metric('Жалпы пайда', report.profit|money) }}
+        {{ metric('Ең көп сатылған тауар', best[0].name ~ ' (' ~ best[0].units ~ ')' if best else 'Сатылым жоқ') }}
+        {% if statistics.average is not none %}
+            {{ metric('Орташа сату бағасы', statistics.average|money) }}
+            {{ metric('Ең төменгі сату бағасы', statistics.minimum|money) }}
+            {{ metric('Ең жоғары сату бағасы', statistics.maximum|money) }}
+        {% endif %}
+    </dl>
+</section>
+{% endif %}
+<section>
+    <h2>Қойманың ағымдағы жағдайы</h2>
+    <dl class="metrics">{{ metric('Жалпы сатып алу құны', stock.total|money) }}</dl>
+    <h3>Аз қалған және біткен тауарлар</h3>
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>Тауар</th><th>Санат</th><th>Қалдық</th><th>Минимум</th><th>Жағдайы</th></tr></thead>
+        <tbody>
+            {% for row in low %}
+            <tr><td>{{ row.name }}</td><td>{{ row.category_name }}</td><td>{{ row.quantity }} {{ row.unit }}</td><td>{{ row.min_quantity }} {{ row.unit }}</td><td>{{ stock_status(row) }}</td></tr>
+            {% else %}
+            <tr><td class="empty" colspan="5">Аз қалған тауарлар жоқ.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+</div>
+{% if filter_open %}
+    {% call modal('Есеп кезеңін таңдау', list_url) %}
+        {{ dates(start, end, report_url, url_for('reports', start='', end=''), list_url) }}
+    {% endcall %}
+{% endif %}
+{% endblock %}
